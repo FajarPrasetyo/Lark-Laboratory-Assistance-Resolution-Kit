@@ -21,7 +21,7 @@ body:has(.lab-app), .lab-app, .lab-app * { cursor: auto !important; }
 .lab-brand > span { width: 38px; height: 38px; background: #2345cb; color: white; }
 .lab-back, .lab-tools { color: #43536c; font-weight: 600; font-size: 14px; }
 .lab-back:hover, .lab-tools :is(a, button):hover { color: #2345cb; }
-.lab-intro { padding: 56px 0 32px; display: flex; justify-content: space-between; align-items: end; gap: 20px; }
+.lab-intro { padding: 56px 0 32px; display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
 .lab-intro h1 { margin: 10px 0 5px; font-size: clamp(2.1rem, 6vw, 3.75rem); line-height: 1.04; font-weight: 800; letter-spacing: -.065em; }
 .lab-intro p, .lab-panel-heading p, .lab-caption, .lab-footer p { color: #53637c; }
 .lab-demo, .lab-live, .lab-status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 700; }
@@ -115,3 +115,21 @@ body { margin: 0; }
 .lab-room-filter label { font-weight: 700; }
 .lab-room-filter select { border: 1px solid #d5deed; border-radius: 8px; background: #f8faff; padding: 6px 8px; color: #182742; }
 .lab-room-filter span { color: #53637c; font-size: 12px; }
+
+.lab-support-mark svg { width: 34px; height: 34px; animation: lark-idle 3.8s ease-in-out infinite; }
+@keyframes lark-idle {
+    0%, 100% { transform: translateY(0) rotate(0); }
+    44% { transform: translateY(-2px) rotate(-5deg); }
+    70% { transform: translateY(-1px) rotate(3deg); }
+}
+.lab-auth { min-height: 100svh; display: grid; place-items: center; padding: 20px; }
+.lab-auth-card { width: min(100%, 435px); padding: clamp(22px, 5vw, 36px); }
+.lab-app .lab-auth-card h1 { font-size: clamp(1.7rem, 5vw, 2.2rem); letter-spacing: -.05em; line-height: 1.1; margin: 26px 0 13px; }
+.lab-auth-card .lab-form { margin-top: 21px; }
+.lab-auth-card input:not([type='hidden']) { background: #f8faff; border: 1px solid #d5deed; width: 100%; border-radius: 10px; padding: 10px 12px; font: inherit; }
+.lab-auth-card .lab-primary { width: 100%; }
+.lab-auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 18px; font-size: 14px; }
+.lab-app .lab-auth-links a { color: #2345b6; font-weight: 700; }
+.lab-auth-links a:hover { text-decoration: underline; }
+.lab-auth-error { color: #9c2424; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .lab-support-mark svg { animation: none; } }

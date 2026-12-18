@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import SupportMark from './SupportMark';
+import { logout } from './auth-actions';
 import {
-    ArrowDown, ArrowRight, Check, ChevronRight, CircleHelp,
+    ArrowRight, Check, ChevronRight, CircleHelp,
     Clock3, FileDown, Headphones, Laptop, Monitor, Radio, RotateCcw, Send,
 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -44,9 +46,10 @@ function StatusBadge({ status }: { status: Status }) {
     return <span className={`lab-status lab-status-${status}`}><span />{labels[status]}</span>;
 }
 
-export default function LabAssist({ view, station = demoStation }: {
+export default function LabAssist({ view, station = demoStation, assistantName }: {
     view: 'demo' | 'student' | 'assistant';
     station?: Station;
+    assistantName?: string;
 }) {
     const [tickets, setTickets] = useState(seed);
     const [ready, setReady] = useState(false);
@@ -153,10 +156,10 @@ export default function LabAssist({ view, station = demoStation }: {
             <header className="lab-header">
                 <div className="lab-width lab-header-inner">
                     {view === 'student' ? (
-                        <div className="lab-brand"><span><Monitor size={20} /></span>LARK</div>
+                        <div className="lab-brand"><SupportMark />LARK</div>
                     ) : (
                         <>
-                            <Link href="/" className="lab-brand" aria-label="LARK, beranda demo"><span><Monitor size={20} /></span>LARK</Link>
+                            <Link href="/" className="lab-brand" aria-label="LARK, beranda demo"><SupportMark />LARK</Link>
                             <nav className="lab-nav" aria-label="Akses dashboard">
                                 <Link href="/student/J6-0601/05/">Mahasiswa</Link>
                                 <Link href="/assistant/" aria-current={view === 'assistant' ? 'page' : undefined}>Asisten</Link>
@@ -169,17 +172,18 @@ export default function LabAssist({ view, station = demoStation }: {
             <div className="lab-width">
                 <section className="lab-intro">
                     <div>
-                        <span className="lab-demo"><span /> Demo interaktif</span>
+
                         <h1>{view === 'student' ? 'Bantuan workstation' : view === 'assistant' ? 'Dashboard asisten' : 'Bantuan lab komputer'}</h1>
                         <p>{view === 'demo' ? 'Laboratory Assistance & Resolution Kit' : view === 'student' ? 'Kirim kendala dari workstation ini dan pantau bantuan.' : 'Tangani tiket dan unduh rekap untuk manajemen lab.'}</p>
                     </div>
                     <div className="lab-tools">
-                        {view === 'demo' && <a href="#antrean">Ke antrean <ArrowDown size={15} /></a>}
-                        {view !== 'student' && <button type="button" onClick={resetDemo}><RotateCcw size={15} /> Reset demo</button>}
+                        {view === 'demo' && <Link href="/assistant/">Buka portal asisten <ArrowRight size={15} /></Link>}
+                        {view === 'assistant' && <form action={logout}><button type="submit">Keluar {assistantName}</button></form>}
+                        {view === 'assistant' && <button type="button" onClick={resetDemo}><RotateCcw size={15} /> Reset demo</button>}
                     </div>
                 </section>
 
-                <div className={view === 'demo' ? 'lab-grid' : 'lab-grid lab-single'}>
+                <div className="lab-grid lab-single">
                     {view !== 'assistant' && <section className="lab-panel" aria-labelledby="lab-student">
                         <div className="lab-panel-heading">
                             <span className="lab-icon"><Laptop size={21} /></span>
@@ -227,7 +231,7 @@ export default function LabAssist({ view, station = demoStation }: {
                         </div>
                     </section>}
 
-                    {view !== 'student' && <section className="lab-panel" id="antrean" aria-labelledby="lab-assistant">
+                    {view === 'assistant' && <section className="lab-panel" id="antrean" aria-labelledby="lab-assistant">
                         <div className="lab-panel-heading">
                             <span className="lab-icon lab-icon-dark"><Headphones size={21} /></span>
                             <div><h2 id="lab-assistant">Asisten lab</h2><p>Antrean dan tindak lanjut tiket.</p></div>

@@ -1,13 +1,17 @@
 # LARK
 
-Laboratory Assistance & Resolution Kit is a public-ready workstation helpdesk demo. The project entry is dated December 2025.
+Laboratory Assistance & Resolution Kit is a workstation helpdesk demo. The project entry is dated December 2025.
 
-- / shows the interactive two-panel demo.
+- / shows the student ticket demo and link to the assistant portal.
 - /student/ opens the student dashboard.
 - /assistant/ opens the assistant dashboard and PDF export.
-- Both dashboards share simulated tickets within the same browser profile and origin. The demo has no service authentication, shared database, or live Veyon session.
+- Both dashboards share simulated tickets within the same browser profile and origin. Assistant accounts and sessions are server-side. Ticket data is still client-side simulation and Veyon does not open a live session.
 
-Run npm ci, then npm run dev. Run npm run build to generate the static site in out/. When serving under a GitHub Pages repository path, set NEXT_PUBLIC_BASE_PATH to that path (for example /lark-lab) before the build.
+Use Node.js 22.15 or later. Run npm ci, then npm run dev. For a server deployment, run npm run build and npm run start. This version requires a Node.js host with persistent storage; a GitHub Pages static export cannot run the assistant portal.
+
+Copy .env.example to .env.local. Set LARK_PUBLIC_URL to the full application URL and LARK_INVITE_CODE to a long random code shared only with authorized assistants. Use HTTPS outside localhost. The SQLite database lives in .lark-data by default (override with LARK_DATA_DIR). Keep the database, generated credentials, and .env.local private and persistent.
+
+To enable email reset, set the SMTP host, port, sender, and provider credentials. Use implicit TLS for port 465 or STARTTLS with port 587. Reset links expire after 30 minutes; using a link invalidates existing sessions. For local mail capture only, you can point SMTP to an isolated localhost mail catcher and set LARK_SMTP_REQUIRE_TLS=false.
 
 The report contains all tickets, workstation identifiers, categories, statuses, methods, solution notes, and a management review section. It is labeled as simulated data.
 
