@@ -7,10 +7,13 @@ import {
 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 
+import { demoStation, masterPcCount, rooms, studentPcCount, type Room, type Station } from './stations';
+
 type Status = 'waiting' | 'claimed' | 'permission' | 'remote' | 'desk' | 'resolved';
 export type Ticket = {
     id: string;
     pc: string;
+    room: Room;
     category: string;
     detail: string;
     status: Status;
@@ -29,11 +32,10 @@ export const labels: Record<Status, string> = {
     resolved: 'Selesai',
 };
 const seed: Ticket[] = [
-    { id: 'LAB-102', pc: '08', category: 'Jaringan', detail: 'Koneksi internet terputus saat membuka materi praktikum.', status: 'waiting' },
-    { id: 'LAB-101', pc: '12', category: 'Perangkat', detail: 'Mouse tidak merespons.', status: 'resolved', solution: 'Mengganti mouse dan memeriksa kembali koneksi USB.' },
+    { id: 'LAB-102', room: 'J6-0601', pc: '08', category: 'Jaringan', detail: 'Koneksi internet terputus saat membuka materi praktikum.', status: 'waiting' },
+    { id: 'LAB-101', room: 'J6-0606', pc: '12', category: 'Perangkat', detail: 'Mouse tidak merespons.', status: 'resolved', solution: 'Mengganti mouse dan memeriksa kembali koneksi USB.' },
 ];
 const examples = {
-    pc: '17',
     category: 'Aplikasi',
     detail: 'VS Code gagal dibuka saat saya mau mengerjakan tugas praktikum.',
 };
@@ -42,11 +44,15 @@ function StatusBadge({ status }: { status: Status }) {
     return <span className={`lab-status lab-status-${status}`}><span />{labels[status]}</span>;
 }
 
-export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assistant' }) {
+export default function LabAssist({ view, station = demoStation }: {
+    view: 'demo' | 'student' | 'assistant';
+    station?: Station;
+}) {
     const [tickets, setTickets] = useState(seed);
     const [ready, setReady] = useState(false);
     const [form, setForm] = useState(examples);
-    const [studentId, setStudentId] = useState<string>();
+    const [dismissedId, setDismissedId] = useState<string>();
+    const [roomFilter, setRoomFilter] = useState<Room | 'all'>('all');
     const [selectedId, setSelectedId] = useState(seed[0].id);
     const [filter, setFilter] = useState<'active' | 'resolved'>('active');
     const [solution, setSolution] = useState('');
@@ -54,20 +60,17 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
 
     useEffect(() => {
         function load(saved: string | null) {
-        try {
-            if (saved) {
-                const state = JSON.parse(saved) as { tickets: Ticket[]; studentId?: string };
-                if (Array.isArray(state.tickets)) {
-                    const savedStudent = state.tickets.find((ticket) => ticket.id === state.studentId);
-                    setTickets(state.tickets);
-                    setStudentId(savedStudent?.id);
-                    setSelectedId(savedStudent?.id ?? state.tickets.find((ticket) => ticket.status !== 'resolved')?.id ?? '');
-                    setFilter(savedStudent?.status === 'resolved' ? 'resolved' : 'active');
-                }
+            try {
+                if (!saved) return;
+                const state = JSON.parse(saved) as { tickets: Ticket[] };
+                if (!Array.isArray(state.tickets)) return;
+                setTickets(state.tickets.map((ticket) => ({
+                    ...ticket,
+                    room: ticket.room ?? demoStation.room,
+                })));
+            } catch {
+                // The demo also works when browser storage is unavailable.
             }
-        } catch {
-            // The demo also works when browser storage is unavailable.
-        }
         }
         function sync(event: StorageEvent) {
             if (event.key === storageKey) load(event.newValue);
@@ -81,17 +84,21 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
     useEffect(() => {
         if (!ready) return;
         try {
-            localStorage.setItem(storageKey, JSON.stringify({ tickets, studentId }));
+            localStorage.setItem(storageKey, JSON.stringify({ tickets }));
         } catch {
             // Keep the current session usable without browser storage.
         }
-    }, [ready, tickets, studentId]);
+    }, [ready, tickets]);
 
-    const student = tickets.find((ticket) => ticket.id === studentId);
-    const selected = tickets.find((ticket) => ticket.id === selectedId);
-    const active = tickets.filter((ticket) => ticket.status !== 'resolved');
-    const resolved = tickets.filter((ticket) => ticket.status === 'resolved');
+    const latestStudentTicket = tickets.find((ticket) => (
+        ticket.room === station.room && ticket.pc === station.pc
+    ));
+    const student = latestStudentTicket?.id === dismissedId ? undefined : latestStudentTicket;
+    const roomTickets = roomFilter === 'all' ? tickets : tickets.filter((ticket) => ticket.room === roomFilter);
+    const active = roomTickets.filter((ticket) => ticket.status !== 'resolved');
+    const resolved = roomTickets.filter((ticket) => ticket.status === 'resolved');
     const queue = filter === 'active' ? active : resolved;
+    const selected = queue.find((ticket) => ticket.id === selectedId) ?? queue[0];
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -99,8 +106,8 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
         if (!detail || (student && student.status !== 'resolved')) return;
         const highestId = Math.max(102, ...tickets.map((ticket) => Number(ticket.id.split('-')[1]) || 0));
         const id = `LAB-${highestId + 1}`;
-        setTickets((current) => [{ ...form, detail, id, status: 'waiting' }, ...current]);
-        setStudentId(id);
+        setTickets((current) => [{ ...form, ...station, detail, id, status: 'waiting' }, ...current]);
+        setRoomFilter('all');
         selectTicket(id, 'active');
     }
 
@@ -125,7 +132,8 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
     function resetDemo() {
         setTickets(seed);
         setForm(examples);
-        setStudentId(undefined);
+        setDismissedId(undefined);
+        setRoomFilter('all');
         selectTicket(seed[0].id, 'active');
     }
 
@@ -144,11 +152,17 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
         <main className="lab-app" lang="id">
             <header className="lab-header">
                 <div className="lab-width lab-header-inner">
-                    <Link href="/" className="lab-brand" aria-label="LARK, beranda demo"><span><Monitor size={20} /></span>LARK</Link>
-                    <nav className="lab-nav" aria-label="Akses dashboard">
-                        <Link href="/student/" aria-current={view === 'student' ? 'page' : undefined}>Mahasiswa</Link>
-                        <Link href="/assistant/" aria-current={view === 'assistant' ? 'page' : undefined}>Asisten</Link>
-                    </nav>
+                    {view === 'student' ? (
+                        <div className="lab-brand"><span><Monitor size={20} /></span>LARK</div>
+                    ) : (
+                        <>
+                            <Link href="/" className="lab-brand" aria-label="LARK, beranda demo"><span><Monitor size={20} /></span>LARK</Link>
+                            <nav className="lab-nav" aria-label="Akses dashboard">
+                                <Link href="/student/J6-0601/05/">Mahasiswa</Link>
+                                <Link href="/assistant/" aria-current={view === 'assistant' ? 'page' : undefined}>Asisten</Link>
+                            </nav>
+                        </>
+                    )}
                 </div>
             </header>
 
@@ -157,11 +171,11 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
                     <div>
                         <span className="lab-demo"><span /> Demo interaktif</span>
                         <h1>{view === 'student' ? 'Bantuan workstation' : view === 'assistant' ? 'Dashboard asisten' : 'Bantuan lab komputer'}</h1>
-                        <p>{view === 'demo' ? 'Laboratory Assistance & Resolution Kit' : view === 'student' ? 'Kirim kendala dari PC lab dan pantau bantuan.' : 'Tangani tiket dan unduh rekap untuk manajemen lab.'}</p>
+                        <p>{view === 'demo' ? 'Laboratory Assistance & Resolution Kit' : view === 'student' ? 'Kirim kendala dari workstation ini dan pantau bantuan.' : 'Tangani tiket dan unduh rekap untuk manajemen lab.'}</p>
                     </div>
                     <div className="lab-tools">
                         {view === 'demo' && <a href="#antrean">Ke antrean <ArrowDown size={15} /></a>}
-                        <button type="button" onClick={resetDemo}><RotateCcw size={15} /> Reset demo</button>
+                        {view !== 'student' && <button type="button" onClick={resetDemo}><RotateCcw size={15} /> Reset demo</button>}
                     </div>
                 </section>
 
@@ -174,7 +188,7 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
                         <div className="lab-panel-body">
                             {student ? (
                                 <div className="lab-student-ticket" aria-live="polite">
-                                    <div className="lab-ticket-top"><span className="lab-id">{student.id} · PC {student.pc}</span><StatusBadge status={student.status} /></div>
+                                    <div className="lab-ticket-top"><span className="lab-id">{student.id} · {student.room} · PC-{student.pc}</span><StatusBadge status={student.status} /></div>
                                     <h3>{student.category}</h3>
                                     <p>{student.detail}</p>
                                     {student.status === 'waiting' && <p className="lab-hint"><Clock3 size={16} /> Asisten akan melihat permintaanmu di antrean.</p>}
@@ -187,17 +201,16 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
                                     {student.status === 'remote' && <p className="lab-hint"><Monitor size={16} /> Konfirmasi sudah diterima asisten.</p>}
                                     {student.status === 'resolved' && <>
                                         <div className="lab-solution"><strong>Solusi dari asisten</strong><p>{student.solution}</p></div>
-                                        <button className="lab-secondary" onClick={() => { setForm({ ...examples, detail: '' }); setStudentId(undefined); }}>Buat tiket baru <ArrowRight size={16} /></button>
+                                        <button className="lab-secondary" onClick={() => { setForm({ ...examples, detail: '' }); setDismissedId(student.id); }}>Buat tiket baru <ArrowRight size={16} /></button>
                                     </>}
                                 </div>
                             ) : (
                                 <form className="lab-form" onSubmit={submit}>
                                     <div className="lab-fields">
-                                        <label>Nomor PC
-                                            <select value={form.pc} onChange={(event) => setForm({ ...form, pc: event.target.value })}>
-                                                {Array.from({ length: 24 }, (_, index) => String(index + 1).padStart(2, '0')).map((pc) => <option key={pc} value={pc}>PC {pc}</option>)}
-                                            </select>
-                                        </label>
+                                        <div className="lab-station">
+                                            <strong>Workstation</strong>
+                                            <span>{station.room} · PC-{station.pc}</span>
+                                        </div>
                                         <label>Kategori
                                             <select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>
                                                 {categories.map((category) => <option key={category}>{category}</option>)}
@@ -226,6 +239,18 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
                                 <p className="lab-caption">Mencakup tiket aktif dan selesai.</p>
                                 {reportState === 'error' && <p role="alert">PDF gagal dibuat. Silakan coba lagi.</p>}
                             </div>
+                            <div className="lab-room-filter">
+                                <label htmlFor="lab-room">Ruangan</label>
+                                <select id="lab-room" value={roomFilter} onChange={(event) => {
+                                    const value = event.target.value;
+                                    setRoomFilter(rooms.find((room) => room === value) ?? 'all');
+                                    setSolution('');
+                                }}>
+                                    <option value="all">Semua ruangan</option>
+                                    {rooms.map((room) => <option key={room} value={room}>{room}</option>)}
+                                </select>
+                                <span>{studentPcCount} PC mahasiswa + {masterPcCount} PC master per ruangan</span>
+                            </div>
                             <div className="lab-filter" aria-label="Filter antrean">
                                 <button aria-pressed={filter === 'active'} onClick={() => selectTicket(active[0]?.id ?? '', 'active')}>Aktif <span>{active.length}</span></button>
                                 <button aria-pressed={filter === 'resolved'} onClick={() => selectTicket(resolved[0]?.id ?? '', 'resolved')}>Selesai <span>{resolved.length}</span></button>
@@ -236,7 +261,7 @@ export default function LabAssist({ view }: { view: 'demo' | 'student' | 'assist
                                         <li key={ticket.id}>
                                             <button className="lab-row" aria-pressed={ticket.id === selectedId} onClick={() => selectTicket(ticket.id)}>
                                                 <span className="lab-row-icon"><Monitor size={18} /></span>
-                                                <span className="lab-row-text"><strong>PC {ticket.pc}</strong><small>{ticket.category} · {ticket.id}</small></span>
+                                                <span className="lab-row-text"><strong>PC-{ticket.pc}</strong><small>{ticket.room} · {ticket.category} · {ticket.id}</small></span>
                                                 <StatusBadge status={ticket.status} /><ChevronRight className="lab-chevron" size={16} />
                                             </button>
                                         </li>

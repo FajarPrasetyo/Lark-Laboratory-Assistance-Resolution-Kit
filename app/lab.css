@@ -108,3 +108,10 @@ body { margin: 0; }
 .lab-nav a:hover, .lab-nav a[aria-current='page'] { color: #2345cb; background: #e9efff; }
 .lab-report { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #e8edf5; }
 .lab-single { grid-template-columns: minmax(0, 720px); }
+
+.lab-station { display: grid; gap: 6px; font-size: 14px; }
+.lab-station span { border-radius: 10px; background: #e9efff; color: #233d88; padding: 10px 12px; font-weight: 700; }
+.lab-room-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.lab-room-filter label { font-weight: 700; }
+.lab-room-filter select { border: 1px solid #d5deed; border-radius: 8px; background: #f8faff; padding: 6px 8px; color: #182742; }
+.lab-room-filter span { color: #53637c; font-size: 12px; }
