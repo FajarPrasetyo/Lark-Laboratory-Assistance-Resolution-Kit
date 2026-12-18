@@ -43,11 +43,18 @@ export async function register(_: AuthResult, form: FormData): Promise<AuthResul
     const password = get(form, 'password');
     const invite = get(form, 'invite');
     const displayName = get(form, 'displayName').trim().replace(/\s+/g, ' ');
-    const expected = process.env.LARK_INVITE_CODE;
-    if (!limit('register', 30) || !expected || expected.length < 16 || invite.length > 128 ||
-        !timingSafeEqual(Buffer.from(digest(invite)), Buffer.from(digest(expected)))) {
+    if (!limit('register', 30) || invite.length > 128) {
         return { error: 'Pendaftaran memerlukan kode undangan asisten yang sah.' };
     }
+    const stored = db().prepare('SELECT password_hash FROM assistant_invite WHERE id=1').get() as {
+        password_hash: string;
+    } | undefined;
+    const expected = process.env.LARK_INVITE_CODE;
+    const allowed = stored
+        ? await verifyPassword(invite, stored.password_hash)
+        : !!expected && expected.length >= 16 &&
+            timingSafeEqual(Buffer.from(digest(invite)), Buffer.from(digest(expected)));
+    if (!allowed) return { error: 'Pendaftaran memerlukan kode undangan asisten yang sah.' };
     if (displayName.length < 2 || displayName.length > 80 || !usernamePattern.test(username) || email.length > 254 || !emailPattern.test(email) || !goodPassword(password)) {
         return { error: 'Periksa nama, username, email, dan gunakan password 12–128 karakter.' };
     }

@@ -29,6 +29,9 @@ export function db() {
         CREATE TABLE IF NOT EXISTS resets (
             token TEXT PRIMARY KEY, account INTEGER UNIQUE REFERENCES accounts(id), expires INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS assistant_invite (
+            id INTEGER PRIMARY KEY CHECK(id=1), password_hash TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS limits (
             key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires INTEGER NOT NULL
         );

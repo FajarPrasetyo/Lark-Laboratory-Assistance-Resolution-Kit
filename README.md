@@ -9,7 +9,7 @@ Laboratory Assistance & Resolution Kit is a workstation helpdesk demo. The proje
 
 Use Node.js 22.15 or later. Run npm ci, then npm run dev. For a server deployment, run npm run build and npm run start. This version requires a Node.js host with persistent storage; a GitHub Pages static export cannot run the assistant portal.
 
-Copy .env.example to .env.local. Set LARK_PUBLIC_URL to the full application URL and LARK_INVITE_CODE to a long random code shared only with authorized assistants. Use HTTPS outside localhost. The SQLite database lives in .lark-data by default (override with LARK_DATA_DIR). Keep the database, generated credentials, and .env.local private and persistent.
+Copy .env.example to .env.local. Set LARK_PUBLIC_URL to the full application URL and LARK_INVITE_CODE to a long random code shared only with authorized assistants. A seeded assistant invite in SQLite takes precedence over LARK_INVITE_CODE. Use HTTPS outside localhost. The SQLite database lives in .lark-data by default (override with LARK_DATA_DIR). Keep the database, generated credentials, and .env.local private and persistent.
 
 To enable email reset, set the SMTP host, port, sender, and provider credentials. Use implicit TLS for port 465 or STARTTLS with port 587. Reset links expire after 30 minutes; using a link invalidates existing sessions. For local mail capture only, you can point SMTP to an isolated localhost mail catcher and set LARK_SMTP_REQUIRE_TLS=false.
 
