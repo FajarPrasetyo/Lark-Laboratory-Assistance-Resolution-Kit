@@ -241,3 +241,13 @@ body { margin: 0; }
 .lab-student-guide ol { display: grid; gap: 16px; margin: 14px 0 0; padding-left: 21px; }
 .lab-student-guide li > p { font-size: 13px; color: #53637c; }
 @media (max-width: 760px) { .lab-student-layout { grid-template-columns: 1fr; } }
+.lab-upload-button kbd {
+    display: inline-block;
+    border: 1px solid #cbd8f8;
+    background: #fff;
+    border-radius: 4px;
+    padding: 0 4px;
+    font: inherit;
+    font-weight: 700;
+    color: #203b87;
+}

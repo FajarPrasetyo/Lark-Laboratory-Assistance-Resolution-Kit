@@ -9,7 +9,7 @@ import {
     ArrowRight, Check, ChevronRight, CircleHelp,
     CircleCheck, Clock3, FileDown, Headphones, ImagePlus, Laptop, LoaderCircle, LogOut, Monitor, Radio, Send, Trash2, UserRound,
 } from 'lucide-react';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import { demoStation, masterPcCount, rooms, studentPcCount, type Room, type Station } from './stations';
 
@@ -75,6 +75,7 @@ export default function LabAssist({ view, station = demoStation, assistantName }
     const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string }>();
     const dialog = useRef<HTMLDialogElement>(null);
     const lastTicketId = useRef(102);
+    const validatingScreenshots = useRef(false);
 
     useEffect(() => {
         const panel = dialog.current;
@@ -126,8 +127,9 @@ export default function LabAssist({ view, station = demoStation, assistantName }
     const queue = filter === 'active' ? active : resolved;
     const selected = queue.find((ticket) => ticket.id === selectedId) ?? queue[0];
 
-    async function addScreenshots(files: File[]) {
-        if (!files.length) return;
+    const addScreenshots = useCallback(async (files: File[]) => {
+        if (!files.length || posting || validatingScreenshots.current) return;
+        validatingScreenshots.current = true;
         setCheckingFiles(true);
         setScreenshotError('');
         const combined = [...screenshots, ...files];
@@ -139,9 +141,28 @@ export default function LabAssist({ view, station = demoStation, assistantName }
                 setScreenshots(combined);
             }
         } finally {
+            validatingScreenshots.current = false;
             setCheckingFiles(false);
         }
-    }
+    }, [posting, screenshots]);
+
+    useEffect(() => {
+        if (view === 'assistant' || student || !ready) return;
+        function pasteScreenshot(event: ClipboardEvent) {
+            if (event.defaultPrevented || !event.clipboardData || posting || validatingScreenshots.current) return;
+            const files = Array.from(event.clipboardData.items)
+                .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+                .map((item) => item.getAsFile())
+                .filter((file): file is File => file !== null);
+            const images = files.length ? files : Array.from(event.clipboardData.files)
+                .filter((file) => file.type.startsWith('image/'));
+            if (!images.length) return;
+            event.preventDefault();
+            void addScreenshots(images);
+        }
+        window.addEventListener('paste', pasteScreenshot);
+        return () => window.removeEventListener('paste', pasteScreenshot);
+    }, [addScreenshots, posting, ready, student, view]);
 
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -329,7 +350,11 @@ export default function LabAssist({ view, station = demoStation, assistantName }
                                     <div className="lab-upload">
                                         <label className="lab-upload-button">
                                             <ImagePlus size={20} />
-                                            <span><strong>Tambahkan screenshot</strong><small>Opsional · PNG, JPEG, WebP · Maks. total 2 MB</small></span>
+                                            <span>
+                                                <strong>Tempel screenshot atau pilih file</strong>
+                                                <small>Tekan <kbd>Ctrl</kbd> + <kbd>V</kbd> di halaman ini</small>
+                                                <small>Opsional · PNG, JPEG, WebP · Maks. total 2 MB</small>
+                                            </span>
                                             <input type="file" aria-label="Tambahkan screenshot" accept={screenshotTypes} multiple
                                                 disabled={posting || checkingFiles} onChange={(event) => {
                                                     const files = Array.from(event.target.files ?? []);
