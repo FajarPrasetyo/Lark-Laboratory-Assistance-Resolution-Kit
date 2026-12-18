@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import SupportMark from './SupportMark';
+import ScreenshotList, { TicketScreenshots } from './ScreenshotList';
+import { deleteScreenshots, putScreenshots, screenshotTypes, validateScreenshots } from './screenshots';
 import { logout } from './auth-actions';
 import {
     ArrowRight, Check, ChevronRight, CircleHelp,
-    CircleCheck, Clock3, FileDown, Headphones, Laptop, LoaderCircle, LogOut, Monitor, Radio, Send, Trash2, UserRound,
+    CircleCheck, Clock3, FileDown, Headphones, ImagePlus, Laptop, LoaderCircle, LogOut, Monitor, Radio, Send, Trash2, UserRound,
 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
@@ -18,6 +20,8 @@ export type Ticket = {
     room: Room;
     category: string;
     detail: string;
+    subject?: string;
+    attachmentId?: string;
     status: Status;
     solution?: string;
     method?: 'Veyon' | 'Kunjungan meja';
@@ -41,6 +45,7 @@ const seed: Ticket[] = [
 ];
 const examples = {
     category: 'Aplikasi',
+    subject: 'VS Code gagal dibuka',
     detail: 'VS Code gagal dibuka saat saya mau mengerjakan tugas praktikum.',
 };
 
@@ -56,6 +61,10 @@ export default function LabAssist({ view, station = demoStation, assistantName }
     const [tickets, setTickets] = useState(seed);
     const [ready, setReady] = useState(false);
     const [form, setForm] = useState(examples);
+    const [screenshots, setScreenshots] = useState<File[]>([]);
+    const [screenshotError, setScreenshotError] = useState('');
+    const [checkingFiles, setCheckingFiles] = useState(false);
+    const [posting, setPosting] = useState(false);
     const [dismissedId, setDismissedId] = useState<string>();
     const [roomFilter, setRoomFilter] = useState<Room | 'all'>('all');
     const [selectedId, setSelectedId] = useState(seed[0].id);
@@ -117,14 +126,46 @@ export default function LabAssist({ view, station = demoStation, assistantName }
     const queue = filter === 'active' ? active : resolved;
     const selected = queue.find((ticket) => ticket.id === selectedId) ?? queue[0];
 
-    function submit(event: FormEvent<HTMLFormElement>) {
+    async function addScreenshots(files: File[]) {
+        if (!files.length) return;
+        setCheckingFiles(true);
+        setScreenshotError('');
+        const combined = [...screenshots, ...files];
+        try {
+            const failure = await validateScreenshots(combined);
+            if (failure) {
+                setScreenshotError(failure);
+            } else {
+                setScreenshots(combined);
+            }
+        } finally {
+            setCheckingFiles(false);
+        }
+    }
+
+    async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const detail = form.detail.trim();
-        if (!detail || (student && student.status !== 'resolved')) return;
-        const id = `LAB-${++lastTicketId.current}`;
-        setTickets((current) => [{ ...form, ...station, detail, id, status: 'waiting' }, ...current]);
-        setRoomFilter('all');
-        selectTicket(id, 'active');
+        const subject = form.subject.trim();
+        if (!detail || !subject || posting || checkingFiles || (student && student.status !== 'resolved')) return;
+        setPosting(true);
+        setScreenshotError('');
+        try {
+            let attachmentId: string | undefined;
+            if (screenshots.length) {
+                attachmentId = crypto.randomUUID();
+                await putScreenshots(attachmentId, screenshots);
+            }
+            const id = `LAB-${++lastTicketId.current}`;
+            setTickets((current) => [{ ...form, ...station, detail, subject, attachmentId, id, status: 'waiting' }, ...current]);
+            setScreenshots([]);
+            setRoomFilter('all');
+            selectTicket(id, 'active');
+        } catch {
+            setScreenshotError('Screenshot gagal disimpan. Coba pilih ulang atau kirim tiket tanpa screenshot.');
+        } finally {
+            setPosting(false);
+        }
     }
 
     function selectTicket(id: string, nextFilter = filter) {
@@ -169,14 +210,20 @@ export default function LabAssist({ view, station = demoStation, assistantName }
         }
     }
 
-    function applyStaffAction() {
+    async function applyStaffAction() {
         setStaffAction(undefined);
         if (staffAction === 'finish') {
             void downloadReport(true);
         } else if (staffAction === 'clear') {
-            setTickets([]);
-            selectTicket('', 'active');
-            setFeedback({ kind: 'success', text: 'Riwayat tiket di browser ini sudah dihapus.' });
+            try {
+                const deletedIds = new Set(tickets.map((ticket) => ticket.id));
+                await deleteScreenshots(tickets.flatMap((ticket) => ticket.attachmentId ? [ticket.attachmentId] : []));
+                setTickets((current) => current.filter((ticket) => !deletedIds.has(ticket.id)));
+                selectTicket('', 'active');
+                setFeedback({ kind: 'success', text: 'Riwayat tiket di browser ini sudah dihapus.' });
+            } catch {
+                setFeedback({ kind: 'error', text: 'Riwayat screenshot gagal dihapus. Coba lagi.' });
+            }
         }
     }
 
@@ -225,7 +272,7 @@ export default function LabAssist({ view, station = demoStation, assistantName }
                     </div>
                 </section>
 
-                <div className="lab-grid lab-single">
+                <div className={view === 'assistant' ? 'lab-grid lab-single' : 'lab-grid lab-student-layout'}>
                     {view !== 'assistant' && <section className="lab-panel" aria-labelledby="lab-student">
                         <div className="lab-panel-heading">
                             <span className="lab-icon"><Laptop size={21} /></span>
@@ -235,8 +282,10 @@ export default function LabAssist({ view, station = demoStation, assistantName }
                             {student ? (
                                 <div key={student.id + student.status} className="lab-student-ticket lab-enter" aria-live="polite">
                                     <div className="lab-ticket-top"><span className="lab-id">{student.id} · {student.room} · PC-{student.pc}</span><StatusBadge status={student.status} /></div>
-                                    <h3>{student.category}</h3>
+                                    <h3>{student.subject || student.category}</h3>
+                                    {student.subject && <p className="lab-caption">{student.category}</p>}
                                     <p>{student.detail}</p>
+                                    {student.attachmentId && <TicketScreenshots key={student.attachmentId} attachmentId={student.attachmentId} />}
                                     {student.status === 'waiting' && <p className="lab-hint"><Clock3 size={16} /> Asisten akan melihat permintaanmu di antrean.</p>}
                                     {student.status === 'claimed' && <p className="lab-hint"><Headphones size={16} /> Asisten sudah mengambil tiketmu.</p>}
                                     {student.status === 'desk' && <p className="lab-hint"><Headphones size={16} /> Tetap di meja agar asisten bisa menemukanmu.</p>}
@@ -247,31 +296,72 @@ export default function LabAssist({ view, station = demoStation, assistantName }
                                     {student.status === 'remote' && <p className="lab-hint"><Monitor size={16} /> Konfirmasi sudah diterima asisten.</p>}
                                     {student.status === 'resolved' && <>
                                         <div className="lab-solution"><strong>Solusi dari asisten</strong><p>{student.solution}</p></div>
-                                        <button className="lab-secondary" onClick={() => { setForm({ ...examples, detail: '' }); setDismissedId(student.id); }}>Buat tiket baru <ArrowRight size={16} /></button>
+                                        <button className="lab-secondary" onClick={() => { setForm({ ...examples, subject: '', detail: '' }); setDismissedId(student.id); }}>Buat tiket baru <ArrowRight size={16} /></button>
                                     </>}
                                 </div>
                             ) : (
-                                <form className="lab-form" onSubmit={submit}>
-                                    <div className="lab-fields">
-                                        <div className="lab-station">
-                                            <strong>Workstation</strong>
-                                            <span>{station.room} · PC-{station.pc}</span>
-                                        </div>
-                                        <label>Kategori
-                                            <select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>
-                                                {categories.map((category) => <option key={category}>{category}</option>)}
-                                            </select>
-                                        </label>
+                                <form className="lab-form lab-student-form" onSubmit={submit}>
+                                    <div className="lab-station-card">
+                                        <span className="lab-row-icon"><Monitor size={19} /></span>
+                                        <div><span>Workstation</span><strong>{station.room} · PC-{station.pc}</strong></div>
                                     </div>
-                                    <label>Apa kendalanya?
-                                        <textarea rows={4} maxLength={320} required value={form.detail} onChange={(event) => setForm({ ...form, detail: event.target.value })} />
+                                    <fieldset className="lab-category">
+                                        <legend>Kategori kendala</legend>
+                                        <div>
+                                            {categories.map((category) => (
+                                                <label key={category}>
+                                                    <input type="radio" name="category" value={category} checked={form.category === category}
+                                                        onChange={() => setForm({ ...form, category })} />
+                                                    <span>{category}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </fieldset>
+                                    <label>Judul kendala
+                                        <input name="subject" maxLength={80} required placeholder="Contoh: VS Code gagal dibuka"
+                                            value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} />
                                     </label>
-                                    <button className="lab-primary" type="submit" disabled={!ready || !form.detail.trim()}>Minta bantuan <Send size={17} /></button>
-                                    <p className="lab-caption"><CircleHelp size={15} /> Ceritakan apa yang sedang kamu kerjakan saat kendala muncul.</p>
+                                    <label>Apa kendalanya?
+                                        <textarea rows={4} maxLength={320} required value={form.detail} placeholder="Apa yang sedang kamu kerjakan dan pesan galat apa yang muncul?"
+                                            onChange={(event) => setForm({ ...form, detail: event.target.value })} />
+                                        <small className="lab-counter">{form.detail.length}/320</small>
+                                    </label>
+                                    <div className="lab-upload">
+                                        <label className="lab-upload-button">
+                                            <ImagePlus size={20} />
+                                            <span><strong>Tambahkan screenshot</strong><small>Opsional · PNG, JPEG, WebP · Maks. total 2 MB</small></span>
+                                            <input type="file" aria-label="Tambahkan screenshot" accept={screenshotTypes} multiple
+                                                disabled={posting || checkingFiles} onChange={(event) => {
+                                                    const files = Array.from(event.target.files ?? []);
+                                                    event.target.value = '';
+                                                    void addScreenshots(files);
+                                                }} />
+                                        </label>
+                                        {checkingFiles && <p className="lab-caption" role="status">Memeriksa screenshot…</p>}
+                                        {screenshotError && <p className="lab-auth-error" role="alert">{screenshotError}</p>}
+                                        <ScreenshotList files={screenshots} onRemove={posting || checkingFiles ? undefined : (index) => {
+                                            setScreenshotError('');
+                                            setScreenshots((current) => current.filter((_, position) => position !== index));
+                                        }} />
+                                        {screenshots.length > 0 && <p className="lab-caption">{screenshots.length} screenshot · {(screenshots.reduce((size, file) => size + file.size, 0) / 1_000_000).toFixed(2)} MB dari 2 MB</p>}
+                                    </div>
+                                    <button className="lab-primary" type="submit" disabled={!ready || posting || checkingFiles || !form.subject.trim() || !form.detail.trim()}>
+                                        {posting ? 'Mengirim…' : 'Minta bantuan'} <Send size={17} />
+                                    </button>
                                 </form>
                             )}
                         </div>
                     </section>}
+
+                    {view !== 'assistant' && <aside className="lab-student-guide" aria-label="Alur bantuan">
+                        <span className="lab-icon"><Headphones size={21} /></span>
+                        <h2>Setelah tiket dikirim</h2>
+                        <ol>
+                            <li><strong>Pantau status</strong><p>Permintaanmu masuk ke antrean asisten.</p></li>
+                            <li><strong>Tunggu arahan</strong><p>Asisten bisa datang ke meja atau meminta konfirmasi bantuan via Veyon.</p></li>
+                            <li><strong>Cek hasil bantuan</strong><p>Catatan solusi muncul di halaman ini setelah tiket selesai.</p></li>
+                        </ol>
+                    </aside>}
 
                     {view === 'assistant' && <section className="lab-panel" id="antrean" aria-labelledby="lab-assistant">
                         <div className="lab-panel-heading">
@@ -321,7 +411,9 @@ export default function LabAssist({ view, station = demoStation, assistantName }
                             ) : <p className="lab-empty">Belum ada tiket di antrean ini.</p>}
                             {selected && queue.includes(selected) && (
                                 <div key={selected.id + selected.status} className="lab-detail lab-enter">
+                                    {selected.subject && <h3>{selected.subject}</h3>}
                                     <p>{selected.detail}</p>
+                                    {selected.attachmentId && <TicketScreenshots key={selected.attachmentId} attachmentId={selected.attachmentId} />}
                                     {selected.status === 'waiting' && <button className="lab-primary" onClick={() => updateTicket(selected.id, 'claimed')}>Ambil tiket <ArrowRight size={17} /></button>}
                                     {selected.status === 'claimed' && <div className="lab-actions">
                                         <button className="lab-primary" onClick={() => updateTicket(selected.id, 'permission')}>Bantu via Veyon <Monitor size={16} /></button>
@@ -349,7 +441,6 @@ export default function LabAssist({ view, station = demoStation, assistantName }
                 </div>
                 <footer className="lab-footer lab-footer-refined">
                     <div className="lab-footer-brand"><SupportMark /><div><strong>LARK</strong><p>Laboratory Assistance & Resolution Kit</p></div></div>
-                    <div className="lab-footer-storage"><span /> Penyimpanan lokal di browser</div>
                 </footer>
                 {view === 'assistant' && <dialog ref={dialog} className="lab-confirm" aria-labelledby="lab-confirm-title" aria-describedby="lab-confirm-detail"
                     onCancel={() => setStaffAction(undefined)} onClose={() => setStaffAction(undefined)}>

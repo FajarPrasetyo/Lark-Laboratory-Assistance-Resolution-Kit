@@ -50,7 +50,7 @@ export function createReport(tickets: Ticket[], labels: Record<Ticket['status'],
         body: tickets.map((ticket) => [
             `${ticket.id}\n${ticket.room}\nPC-${ticket.pc}`,
             ticket.category,
-            ticket.detail,
+            [ticket.subject, ticket.detail].filter(Boolean).join('\n'),
             [labels[ticket.status], ticket.method].filter(Boolean).join('\n'),
             ticket.solution || 'Belum ada catatan tindakan.',
         ]),
