@@ -8,5 +8,5 @@ export const runtime = 'nodejs';
 export default async function Page() {
     const account = accountForSession((await cookies()).get(sessionCookie)?.value);
     if (!account) redirect('/assistant/login/');
-    return <LabAssist view="assistant" assistantName={account.username} />;
+    return <LabAssist view="assistant" assistantName={account.displayName} />;
 }

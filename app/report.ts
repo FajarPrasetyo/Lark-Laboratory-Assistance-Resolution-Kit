@@ -1,8 +1,9 @@
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import type { Ticket } from './LabAssist';
+import { rooms } from './stations';
 
-export function createReport(tickets: Ticket[], labels: Record<Ticket['status'], string>) {
+export function createReport(tickets: Ticket[], labels: Record<Ticket['status'], string>, assistantName: string) {
     const pdf = new jsPDF();
     const generatedAt = new Date();
     const dateLabel = new Intl.DateTimeFormat('id-ID', {
@@ -31,9 +32,16 @@ export function createReport(tickets: Ticket[], labels: Record<Ticket['status'],
     pdf.setFont('helvetica', 'normal').setFontSize(10);
     pdf.text(`Total: ${tickets.length}    Aktif: ${tickets.length - resolved}    Selesai: ${resolved}`, 14, 70);
     pdf.text(categoryLines, 14, 77);
+    const detailsTop = 77 + categoryLines.length * 5;
+    pdf.text(`Asisten bertugas: ${assistantName}`, 14, detailsTop);
+    const roomSummary = rooms.map((room) => {
+        const count = tickets.filter((ticket) => ticket.room === room).length;
+        return `${room} (${count} tiket)`;
+    }).join('   |   ');
+    pdf.text(`Ruangan: ${roomSummary}`, 14, detailsTop + 5);
 
     autoTable(pdf, {
-        startY: 78 + categoryLines.length * 5,
+        startY: detailsTop + 11,
         margin,
         headStyles,
         styles: { fontSize: 9, cellPadding: 2.5, overflow: 'linebreak' },
@@ -60,6 +68,7 @@ export function createReport(tickets: Ticket[], labels: Record<Ticket['status'],
     pdf.setFont('helvetica', 'normal').setFontSize(9);
     pdf.text('Evaluasi tiket aktif dan tindak lanjuti kendala yang belum selesai.', 14, y + 7);
     pdf.text('Disusun oleh asisten lab', 14, y + 17);
+    pdf.text(assistantName, 14, y + 23);
     pdf.text('Ditinjau oleh manajemen lab', 115, y + 17);
     pdf.setDrawColor('#aab8cf').line(14, y + 32, 81, y + 32).line(115, y + 32, 182, y + 32);
 

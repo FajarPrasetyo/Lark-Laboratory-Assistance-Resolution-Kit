@@ -28,6 +28,7 @@ export default function LoginForm({ mode, token, notice }: { mode: keyof typeof 
                 {signingUp && <p className="lab-caption">Masukkan kode undangan dari admin dan email yang bisa kamu akses.</p>}
                 {recovering && <p className="lab-caption">Gunakan email yang terdaftar di akunmu.</p>}
                 <form action={action} className="lab-form">
+                    {signingUp && <label>Nama lengkap<input name="displayName" autoComplete="name" required minLength={2} maxLength={80} /></label>}
                     {(signingIn || signingUp) && <label>Username<input name="username" autoComplete="username" required maxLength={32} /></label>}
                     {(signingUp || recovering) && <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>}
                     {signingUp && <label>Kode undangan<input name="invite" type="password" autoComplete="off" required maxLength={128} /></label>}

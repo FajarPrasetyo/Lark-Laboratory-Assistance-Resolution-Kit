@@ -42,16 +42,17 @@ export async function register(_: AuthResult, form: FormData): Promise<AuthResul
     const email = get(form, 'email').trim().toLowerCase();
     const password = get(form, 'password');
     const invite = get(form, 'invite');
+    const displayName = get(form, 'displayName').trim().replace(/\s+/g, ' ');
     const expected = process.env.LARK_INVITE_CODE;
     if (!limit('register', 30) || !expected || expected.length < 16 || invite.length > 128 ||
         !timingSafeEqual(Buffer.from(digest(invite)), Buffer.from(digest(expected)))) {
         return { error: 'Pendaftaran memerlukan kode undangan asisten yang sah.' };
     }
-    if (!usernamePattern.test(username) || email.length > 254 || !emailPattern.test(email) || !goodPassword(password)) {
-        return { error: 'Periksa username, email, dan gunakan password 12–128 karakter.' };
+    if (displayName.length < 2 || displayName.length > 80 || !usernamePattern.test(username) || email.length > 254 || !emailPattern.test(email) || !goodPassword(password)) {
+        return { error: 'Periksa nama, username, email, dan gunakan password 12–128 karakter.' };
     }
-    const result = db().prepare('INSERT OR IGNORE INTO accounts(username,email,password) VALUES (?,?,?)')
-        .run(username, email, await hashPassword(password));
+    const result = db().prepare('INSERT OR IGNORE INTO accounts(username,email,password,display_name) VALUES (?,?,?,?)')
+        .run(username, email, await hashPassword(password), displayName);
     if (!result.changes) return { error: 'Username atau email sudah dipakai.' };
     redirect('/assistant/login/?created=1');
 }

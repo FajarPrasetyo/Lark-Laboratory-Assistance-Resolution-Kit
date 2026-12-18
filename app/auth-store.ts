@@ -21,7 +21,7 @@ export function db() {
         PRAGMA busy_timeout = 5000;
         CREATE TABLE IF NOT EXISTS accounts (
             id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL,
-            email TEXT UNIQUE NOT NULL, password TEXT NOT NULL
+            email TEXT UNIQUE NOT NULL, password TEXT NOT NULL, display_name TEXT
         );
         CREATE TABLE IF NOT EXISTS sessions (
             token TEXT PRIMARY KEY, account INTEGER REFERENCES accounts(id), expires INTEGER NOT NULL
@@ -33,6 +33,15 @@ export function db() {
             key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires INTEGER NOT NULL
         );
     `);
+    const hasDisplayName = () => connection.prepare('PRAGMA table_info(accounts)').all()
+        .some((column) => column.name === 'display_name');
+    if (!hasDisplayName()) {
+        try {
+            connection.exec('ALTER TABLE accounts ADD COLUMN display_name TEXT');
+        } catch (error) {
+            if (!hasDisplayName()) throw error;
+        }
+    }
     database = connection;
     return connection;
 }
@@ -71,6 +80,6 @@ export function limit(key: string, max: number, minutes = 15) {
 export function accountForSession(value?: string) {
     if (!value) return undefined;
     return db().prepare(
-        'SELECT username FROM accounts JOIN sessions ON accounts.id=sessions.account WHERE token=? AND expires>?',
-    ).get(digest(value), Date.now()) as { username: string } | undefined;
+        'SELECT username, COALESCE(display_name, username) AS displayName FROM accounts JOIN sessions ON accounts.id=sessions.account WHERE token=? AND expires>?',
+    ).get(digest(value), Date.now()) as { username: string; displayName: string } | undefined;
 }

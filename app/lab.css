@@ -133,3 +133,66 @@ body { margin: 0; }
 .lab-auth-links a:hover { text-decoration: underline; }
 .lab-auth-error { color: #9c2424; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .lab-support-mark svg { animation: none; } }
+
+.lab-account { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lab-account > div { display: grid; line-height: 1.25; min-width: 0; }
+.lab-account small { font-size: 11px; color: #53637c; }
+.lab-account strong { font-size: 14px; overflow-wrap: anywhere; }
+.lab-account-avatar, .lab-confirm-icon {
+    display: grid; place-items: center; flex: none; background: #e9efff; color: #2648c5;
+    width: 37px; height: 37px; border-radius: 11px;
+}
+.lab-app button.lab-exit {
+    display: flex; align-items: center; gap: 7px; min-height: 39px;
+    padding: 8px 11px; border-radius: 10px; border: 1px solid #dce5f2;
+    font-size: 13px; font-weight: 700; color: #314465; transition: background .18s ease, color .18s ease;
+}
+.lab-app button.lab-exit:hover { background: #e9efff; color: #2648c5; }
+.lab-tools button.lab-primary, .lab-app button.lab-primary { transition: background .2s ease, transform .18s ease; }
+.lab-app button:where(.lab-primary, .lab-secondary, .lab-exit):active:not(:disabled) { transform: scale(.97); }
+.lab-app button.lab-danger-outline { color: #9d2c3c; border-color: #eed5da; }
+.lab-app button.lab-danger-outline:hover { background: #fff0f1; }
+.lab-app button.lab-danger { background: #a2283d; }
+.lab-app button.lab-danger:hover { background: #7e1d2e; }
+.lab-app button:disabled { opacity: .53; }
+.lab-feedback-slot:empty { display: none; }
+.lab-app .lab-feedback {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 11px; margin-bottom: 14px; border-radius: 10px;
+    font-size: 13px; font-weight: 650;
+}
+.lab-feedback-success { background: #e9f8f0; color: #1a6249; }
+.lab-feedback-error { background: #ffedf0; color: #9d2c3c; }
+.lab-confirm {
+    width: min(430px, calc(100% - 32px));
+    padding: 23px; border: 1px solid #e0e7f3; border-radius: 20px; color: #15223a;
+    box-shadow: 0 24px 80px #14264e44;
+}
+.lab-confirm[open] { animation: lark-arrive .24s ease-out both; }
+.lab-confirm::backdrop { background: #18264480; backdrop-filter: blur(3px); }
+.lab-confirm-icon { width: 46px; height: 46px; margin-bottom: 14px; }
+.lab-confirm-icon.lab-confirm-danger { background: #ffedf0; color: #9d2c3c; }
+.lab-app .lab-confirm h2 { font-size: 20px; font-weight: 800; line-height: 1.2; margin-bottom: 7px; }
+.lab-confirm p { color: #53637c; font-size: 14px; }
+.lab-confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.lab-footer-refined { border-top: 1px solid #dce5f2; margin-top: 32px; padding: 22px 0 26px; gap: 14px; flex-wrap: wrap; }
+.lab-footer-brand { display: flex; align-items: center; gap: 10px; }
+.lab-footer-brand .lab-support-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #2345cb; }
+.lab-footer-brand strong { color: #15223a; font-weight: 800; letter-spacing: .02em; }
+.lab-footer-storage {
+    display: flex; align-items: center; gap: 7px; color: #43536c; font-size: 12px;
+    background: #eaf0fb; padding: 6px 9px; border-radius: 9px;
+}
+.lab-footer-storage > span { width: 6px; height: 6px; border-radius: 50%; background: #248264; }
+.lab-enter, .lab-status { animation: lark-arrive .22s ease-out both; }
+.lab-spin { animation: lark-spin .8s linear infinite; }
+@keyframes lark-arrive { from { opacity: 0; transform: translateY(5px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes lark-spin { to { transform: rotate(360deg); } }
+@media (max-width: 430px) {
+    .lab-app button.lab-exit > span, .lab-account-avatar { display: none; }
+    .lab-account { gap: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .lab-app :is(.lab-enter, .lab-status, .lab-spin, .lab-confirm[open]) { animation: none; }
+    .lab-app button:where(.lab-primary, .lab-secondary, .lab-exit):active { transform: none; }
+}
